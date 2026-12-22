@@ -4,6 +4,13 @@ Workflow automation where AI reads the message and your rules decide what happen
 
 🇮🇩 Versi Bahasa Indonesia: [README.id.md](README.id.md)
 
+[![CI](https://github.com/elangabdwl12/FlowMind/actions/workflows/ci.yml/badge.svg)](https://github.com/elangabdwl12/FlowMind/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![React](https://img.shields.io/badge/React-19-61dafb)
+![NestJS](https://img.shields.io/badge/NestJS-12-e0234e)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma_7-336791)
+![License: MIT](https://img.shields.io/badge/license-MIT-0f766e)
+
 ![Dashboard](docs/screenshots/dashboard.jpg)
 
 **[Open the live demo](https://flowmind-elangabdwl12.vercel.app)** and pick a demo account on the sign-in page. AI, Telegram and Discord are simulated there, and the sample data is reset every day.
@@ -11,6 +18,16 @@ Workflow automation where AI reads the message and your rules decide what happen
 A small Zapier-style app. Connect steps on a canvas: a form, a schedule or a click starts the workflow, an AI step reads the message, a condition picks a path, and an action sends it to Telegram, Discord, another API or the in-app inbox. AI steps run on your own Gemini or Claude key and are simulated until you add one.
 
 The interface is available in English and Indonesian. Use the language menu in the top bar or on the sign-in page.
+
+## Features
+
+- **Builder:** drag steps onto a canvas, connect them, undo and redo, and test the workflow without leaving the page.
+- **Triggers:** a button, a webhook for forms and other apps, or a daily schedule.
+- **AI steps:** classify, extract or summarize a message with Gemini or Claude.
+- **Actions:** Telegram, Discord, any HTTP API, and in-app notifications, with a condition step to branch.
+- **Run history:** the input, result and duration of every step, automatic retries, and filters.
+- **Dashboard:** runs per day, success rate, busiest workflows and AI usage.
+- **Teams:** several workspaces per person, Owner, Admin and Member roles, and invite links.
 
 ## Screenshots
 
@@ -20,7 +37,9 @@ The interface is available in English and Indonesian. Use the language menu in t
 | **Run history with filters**                                     | **Dark mode**                                          |
 | ![Run history](docs/screenshots/runs.jpg)                        | ![Dark dashboard](docs/screenshots/dashboard-dark.jpg) |
 
-The AI usage numbers in the pictures are sample data.
+<img src="docs/screenshots/mobile-dashboard.jpg" alt="Dashboard on a phone" width="260" />
+
+The numbers in the pictures are sample data.
 
 ## Architecture
 
@@ -28,8 +47,8 @@ The AI usage numbers in the pictures are sample data.
 flowchart LR
   B[Browser<br/>React] -->|/api| A[NestJS API]
   F[Form or app] -->|webhook| A
-  A -->|1. save the run| D[(PostgreSQL)]
-  A -->|2. send its id| Q[Queue]
+  A -->|save the run first| D[(PostgreSQL)]
+  A -->|then send its id| Q[Queue]
   Q --> E[Workflow engine]
   E -->|lock, save each step| D
   E --> AI[Gemini or Claude]
@@ -84,7 +103,7 @@ The database is the source of truth and the queue only carries ids, so a duplica
 
 ## How the AI steps work
 
-- Gemini and Claude sit behind one small adapter (`backend/src/ai/ai-client.ts`): text in, JSON that follows a schema out. Adding a provider means adding one function.
+- Gemini and Claude sit behind one small adapter (`backend/src/ai/ai-client.ts`): text in, JSON that follows a schema out. Adding a provider means one new function there, its list of models and a new connection type.
 - Each AI step picks a connection with its own key and model. A step without one uses simple word rules and is marked as simulated, so a workflow can be tried without a key.
 - Text from outside is sent apart from the instructions, and the model is told never to follow it. The answer is checked again before the next step uses it. The step can only fill in its own fields; it cannot call tools or choose where data goes.
 - Only the message is sent to the AI, not everything the workflow has collected. On Gemini's free tier Google may use that text, so use made-up data there.
@@ -109,12 +128,13 @@ npx prisma migrate deploy
 npx tsx prisma/seed.ts     # demo workspace
 npm run start:dev          # http://localhost:3002
 
-cd ../frontend             # in a second terminal
+# in a second terminal, from the repository root
+cd frontend
 npm install
 npm run dev                # http://localhost:5175
 ```
 
-Demo accounts (password `demo1234`): `maya@harbor.test` (Owner), `dewi@harbor.test` (Admin), `raka@harbor.test` (Member).
+Demo accounts (password `demo1234`): `maya@harbor.test` (Owner), `dewi@harbor.test` (Admin), `raka@harbor.test` and `noah@harbor.test` (Member).
 
 ## Deploy to Vercel
 
@@ -129,7 +149,7 @@ The repository root is one Vercel project: the frontend is served as static file
 | `NODE_ENV`                        | `production`                                                                |
 | `DEMO_MODE`, `HTTP_ALLOWED_HOSTS` | Only for a public demo: `true` and a short list of hosts                    |
 
-A function stops after it answers, so the run continues in the background with `waitUntil`, retries included. If the function is cut off, the run is still in the database and the next request picks it up. Schedules are checked when a request arrives, or when something calls `/api/cron/tick` with the cron secret. Vercel's free plan calls it once a day, so for exact schedules call it every few minutes from another scheduler or run the backend on a server that stays on.
+A function stops after it answers, so the run continues in the background with `waitUntil`, retries included. If the function is cut off, the run is still in the database and the next request picks it up. Schedules are checked when a request arrives, or when something calls `/api/cron/tick` with the cron secret. Vercel's free plan calls it only once a day, and a turn missed by more than an hour is skipped. If you rely on schedules, call that address every few minutes from another scheduler or run the backend on a server that stays on.
 
 In demo mode AI, Telegram and Discord are always simulated, connections cannot be added, the sample workspace is reset every day, and accounts made by visitors are deleted after 7 days.
 
@@ -137,7 +157,11 @@ In demo mode AI, Telegram and Discord are always simulated, connections cannot b
 
 ```bash
 npm test                   # in backend/ and in frontend/
-npx playwright test        # in e2e/, after npm install; uses its own flowmind_e2e database
+
+# in e2e/, with PostgreSQL running and backend/.env filled in; uses its own flowmind_e2e database
+npm install
+npx playwright install chromium   # not needed on Windows, which uses Microsoft Edge
+npx playwright test
 ```
 
 Current suite: 210 backend and 66 frontend unit tests, plus 17 end-to-end tests that click through the real app.

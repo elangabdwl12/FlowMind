@@ -4,6 +4,13 @@ Aplikasi otomatisasi alur kerja: AI membaca pesannya, aturanmu yang menentukan l
 
 🇬🇧 English version: [README.md](README.md)
 
+[![CI](https://github.com/elangabdwl12/FlowMind/actions/workflows/ci.yml/badge.svg)](https://github.com/elangabdwl12/FlowMind/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![React](https://img.shields.io/badge/React-19-61dafb)
+![NestJS](https://img.shields.io/badge/NestJS-12-e0234e)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma_7-336791)
+![License: MIT](https://img.shields.io/badge/license-MIT-0f766e)
+
 ![Dashboard](docs/screenshots/dashboard.jpg)
 
 **[Buka demo online](https://flowmind-elangabdwl12.vercel.app)**, lalu pilih akun demo di halaman masuk. AI, Telegram, dan Discord di sana disimulasikan, dan data contohnya dikembalikan setiap hari.
@@ -11,6 +18,16 @@ Aplikasi otomatisasi alur kerja: AI membaca pesannya, aturanmu yang menentukan l
 Aplikasi kecil sejenis Zapier. Langkah-langkah disambungkan di kanvas: formulir, jadwal, atau satu klik memulai workflow, langkah AI membaca pesannya, kondisi memilih jalan, lalu aksi mengirimnya ke Telegram, Discord, API lain, atau kotak masuk aplikasi. Langkah AI memakai kunci Gemini atau Claude milikmu sendiri, dan disimulasikan sebelum kuncinya ditambahkan.
 
 Tampilan tersedia dalam bahasa Indonesia dan Inggris. Gantinya lewat menu bahasa di bilah atas atau di halaman masuk.
+
+## Fitur
+
+- **Builder:** tarik langkah ke kanvas, sambungkan, urungkan dan ulangi, lalu uji workflow tanpa pindah halaman.
+- **Pemicu:** tombol, webhook untuk formulir dan aplikasi lain, atau jadwal harian.
+- **Langkah AI:** mengelompokkan, mengambil data, atau meringkas pesan dengan Gemini atau Claude.
+- **Aksi:** Telegram, Discord, API HTTP apa pun, dan notifikasi di aplikasi, dengan langkah kondisi untuk bercabang.
+- **Riwayat eksekusi:** masukan, hasil, dan durasi setiap langkah, percobaan ulang otomatis, dan filter.
+- **Dashboard:** eksekusi per hari, tingkat keberhasilan, workflow tersibuk, dan pemakaian AI.
+- **Tim:** beberapa workspace per orang, peran Owner, Admin, dan Member, serta tautan undangan.
 
 ## Tampilan
 
@@ -20,7 +37,9 @@ Tampilan tersedia dalam bahasa Indonesia dan Inggris. Gantinya lewat menu bahasa
 | **Riwayat dengan filter**                                      | **Mode gelap**                                          |
 | ![Riwayat eksekusi](docs/screenshots/runs.jpg)                 | ![Dashboard gelap](docs/screenshots/dashboard-dark.jpg) |
 
-Angka pemakaian AI di gambar adalah data contoh.
+<img src="docs/screenshots/mobile-dashboard.jpg" alt="Dashboard di ponsel" width="260" />
+
+Angka di gambar adalah data contoh.
 
 ## Arsitektur
 
@@ -28,8 +47,8 @@ Angka pemakaian AI di gambar adalah data contoh.
 flowchart LR
   B[Browser<br/>React] -->|/api| A[NestJS API]
   F[Formulir atau aplikasi] -->|webhook| A
-  A -->|1. simpan eksekusi| D[(PostgreSQL)]
-  A -->|2. kirim id-nya| Q[Antrean]
+  A -->|simpan eksekusi dulu| D[(PostgreSQL)]
+  A -->|lalu kirim id-nya| Q[Antrean]
   Q --> E[Mesin workflow]
   E -->|kunci, simpan tiap langkah| D
   E --> AI[Gemini atau Claude]
@@ -84,7 +103,7 @@ Database adalah sumber kebenaran dan antrean hanya membawa id, jadi pesan antrea
 
 ## Cara kerja langkah AI
 
-- Gemini dan Claude berada di balik satu adapter kecil (`backend/src/ai/ai-client.ts`): teks masuk, JSON sesuai skema keluar. Menambah penyedia berarti menambah satu fungsi.
+- Gemini dan Claude berada di balik satu adapter kecil (`backend/src/ai/ai-client.ts`): teks masuk, JSON sesuai skema keluar. Menambah penyedia berarti menambah satu fungsi di sana, daftar modelnya, dan satu jenis koneksi.
 - Setiap langkah AI memilih koneksi yang punya kunci dan model sendiri. Langkah tanpa koneksi memakai aturan kata sederhana dan ditandai simulasi, jadi workflow bisa dicoba tanpa kunci.
 - Teks dari luar dikirim terpisah dari instruksi, dan model diminta tidak pernah menurutinya. Jawabannya diperiksa lagi sebelum dipakai langkah berikutnya. Langkah AI hanya bisa mengisi kolomnya sendiri; ia tidak bisa memanggil alat atau memilih tujuan data.
 - Yang dikirim ke AI hanya pesannya, bukan semua data yang terkumpul. Di paket gratis Gemini, Google boleh memakai teks itu, jadi pakai data karangan.
@@ -109,12 +128,13 @@ npx prisma migrate deploy
 npx tsx prisma/seed.ts     # workspace demo
 npm run start:dev          # http://localhost:3002
 
-cd ../frontend             # di terminal kedua
+# di terminal kedua, dari folder utama repo
+cd frontend
 npm install
 npm run dev                # http://localhost:5175
 ```
 
-Akun demo (password `demo1234`): `maya@harbor.test` (Owner), `dewi@harbor.test` (Admin), `raka@harbor.test` (Member).
+Akun demo (password `demo1234`): `maya@harbor.test` (Owner), `dewi@harbor.test` (Admin), `raka@harbor.test` dan `noah@harbor.test` (Member).
 
 ## Deploy ke Vercel
 
@@ -129,7 +149,7 @@ Folder utama repo adalah satu proyek Vercel: frontend disajikan sebagai file sta
 | `NODE_ENV`                        | `production`                                                            |
 | `DEMO_MODE`, `HTTP_ALLOWED_HOSTS` | Hanya untuk demo publik: `true` dan daftar pendek host                  |
 
-Fungsi serverless berhenti setelah menjawab, jadi eksekusi dilanjutkan di latar belakang dengan `waitUntil`, termasuk percobaan ulangnya. Jika fungsinya terputus, eksekusi masih ada di database dan diambil oleh permintaan berikutnya. Jadwal diperiksa saat ada permintaan masuk, atau saat `/api/cron/tick` dipanggil dengan rahasia cron. Paket gratis Vercel memanggilnya sekali sehari, jadi untuk jadwal yang tepat waktu panggil endpoint itu tiap beberapa menit dari penjadwal lain, atau jalankan backend di server yang selalu menyala.
+Fungsi serverless berhenti setelah menjawab, jadi eksekusi dilanjutkan di latar belakang dengan `waitUntil`, termasuk percobaan ulangnya. Jika fungsinya terputus, eksekusi masih ada di database dan diambil oleh permintaan berikutnya. Jadwal diperiksa saat ada permintaan masuk, atau saat `/api/cron/tick` dipanggil dengan rahasia cron. Paket gratis Vercel hanya memanggilnya sekali sehari, dan giliran yang terlewat lebih dari satu jam dilewati. Jika kamu mengandalkan jadwal, panggil alamat itu tiap beberapa menit dari penjadwal lain, atau jalankan backend di server yang selalu menyala.
 
 Di mode demo, AI, Telegram, dan Discord selalu disimulasikan, koneksi tidak bisa ditambah, workspace contoh dikembalikan setiap hari, dan akun buatan pengunjung dihapus setelah 7 hari.
 
@@ -137,7 +157,11 @@ Di mode demo, AI, Telegram, dan Discord selalu disimulasikan, koneksi tidak bisa
 
 ```bash
 npm test                   # di backend/ dan di frontend/
-npx playwright test        # di e2e/, setelah npm install; memakai database flowmind_e2e sendiri
+
+# di e2e/, dengan PostgreSQL menyala dan backend/.env terisi; memakai database flowmind_e2e sendiri
+npm install
+npx playwright install chromium   # tidak perlu di Windows, yang memakai Microsoft Edge
+npx playwright test
 ```
 
 Isi saat ini: 210 unit test backend dan 66 unit test frontend, ditambah 17 test end-to-end yang mengeklik aplikasi sungguhan.
