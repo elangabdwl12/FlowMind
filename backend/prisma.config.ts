@@ -3,6 +3,9 @@
 import 'dotenv/config';
 import { defineConfig, env } from 'prisma/config';
 
+// Migrasi butuh koneksi langsung. Di Neon, alamat langsung sama dengan alamat pooled tanpa "-pooler".
+const directUrl = () => env('DATABASE_URL').replace(/-pooler(?=[^@/]*\.neon\.tech)/, '');
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
@@ -10,6 +13,6 @@ export default defineConfig({
     seed: 'tsx prisma/seed.ts',
   },
   datasource: {
-    url: env('DATABASE_URL'),
+    url: directUrl(),
   },
 });

@@ -1,3 +1,4 @@
+import './config/vercel-env.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { waitUntil } from '@vercel/functions';
 import { createApp } from './app.factory.js';

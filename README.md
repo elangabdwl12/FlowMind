@@ -118,14 +118,14 @@ Demo accounts (password `demo1234`): `maya@harbor.test` (Owner), `dewi@harbor.te
 
 The repository root is one Vercel project: the frontend is served as static files and the same NestJS app runs as one function under `/api`. Any PostgreSQL works; the demo is meant for Neon.
 
-| Variable                          | Value                                                    |
-| --------------------------------- | -------------------------------------------------------- |
-| `DATABASE_URL`                    | Pooled connection string                                 |
-| `JWT_SECRET`, `CRON_SECRET`       | Two different random strings, at least 32 characters     |
-| `ENCRYPTION_KEY`                  | 64 hexadecimal characters                                |
-| `FRONTEND_URL`                    | The address of the site                                  |
-| `NODE_ENV`                        | `production`                                             |
-| `DEMO_MODE`, `HTTP_ALLOWED_HOSTS` | Only for a public demo: `true` and a short list of hosts |
+| Variable                          | Value                                                                       |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| `DATABASE_URL`                    | Pooled connection string                                                    |
+| `JWT_SECRET`, `CRON_SECRET`       | Two different random strings, at least 32 characters                        |
+| `ENCRYPTION_KEY`                  | 64 hexadecimal characters                                                   |
+| `FRONTEND_URL`                    | Only for a custom domain; on Vercel the site address is found automatically |
+| `NODE_ENV`                        | `production`                                                                |
+| `DEMO_MODE`, `HTTP_ALLOWED_HOSTS` | Only for a public demo: `true` and a short list of hosts                    |
 
 A function stops after it answers, so the run continues in the background with `waitUntil`, retries included. If the function is cut off, the run is still in the database and the next request picks it up. Schedules are checked when a request arrives, or when something calls `/api/cron/tick` with the cron secret. Vercel's free plan calls it once a day, so for exact schedules call it every few minutes from another scheduler or run the backend on a server that stays on.
 

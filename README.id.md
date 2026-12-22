@@ -118,14 +118,14 @@ Akun demo (password `demo1234`): `maya@harbor.test` (Owner), `dewi@harbor.test` 
 
 Folder utama repo adalah satu proyek Vercel: frontend disajikan sebagai file statis, dan aplikasi NestJS yang sama berjalan sebagai satu fungsi di `/api`. PostgreSQL apa pun bisa dipakai; demonya dirancang untuk Neon.
 
-| Variabel                          | Isi                                                    |
-| --------------------------------- | ------------------------------------------------------ |
-| `DATABASE_URL`                    | Connection string yang pooled                          |
-| `JWT_SECRET`, `CRON_SECRET`       | Dua teks acak yang berbeda, minimal 32 karakter        |
-| `ENCRYPTION_KEY`                  | 64 karakter heksadesimal                               |
-| `FRONTEND_URL`                    | Alamat situsnya                                        |
-| `NODE_ENV`                        | `production`                                           |
-| `DEMO_MODE`, `HTTP_ALLOWED_HOSTS` | Hanya untuk demo publik: `true` dan daftar pendek host |
+| Variabel                          | Isi                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL`                    | Connection string yang pooled                                           |
+| `JWT_SECRET`, `CRON_SECRET`       | Dua teks acak yang berbeda, minimal 32 karakter                         |
+| `ENCRYPTION_KEY`                  | 64 karakter heksadesimal                                                |
+| `FRONTEND_URL`                    | Hanya untuk domain sendiri; di Vercel alamat situsnya dikenali otomatis |
+| `NODE_ENV`                        | `production`                                                            |
+| `DEMO_MODE`, `HTTP_ALLOWED_HOSTS` | Hanya untuk demo publik: `true` dan daftar pendek host                  |
 
 Fungsi serverless berhenti setelah menjawab, jadi eksekusi dilanjutkan di latar belakang dengan `waitUntil`, termasuk percobaan ulangnya. Jika fungsinya terputus, eksekusi masih ada di database dan diambil oleh permintaan berikutnya. Jadwal diperiksa saat ada permintaan masuk, atau saat `/api/cron/tick` dipanggil dengan rahasia cron. Paket gratis Vercel memanggilnya sekali sehari, jadi untuk jadwal yang tepat waktu panggil endpoint itu tiap beberapa menit dari penjadwal lain, atau jalankan backend di server yang selalu menyala.
 
