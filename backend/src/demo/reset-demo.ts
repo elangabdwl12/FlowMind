@@ -13,3 +13,19 @@ export async function resetDemo(prisma: PrismaClient, now = new Date()) {
   await seedDemoData(prisma, now);
   await seedDemoRuns(prisma, now);
 }
+
+/** Reset terjadwal berjalan sekali sehari. Lewat dari ini berarti jadwalnya tidak jalan. */
+const MISSED_AFTER_MS = 25 * 60 * 60 * 1000;
+
+/**
+ * Cadangan jika penjadwal luar tidak memanggil reset. updatedAt workspace contoh hanya berubah saat reset
+ * (mengganti nama terkunci di mode demo). Syarat itu ada di UPDATE, jadi hanya satu server yang mengerjakannya.
+ */
+export async function resetDemoIfMissed(prisma: PrismaClient, now = new Date()) {
+  const { count } = await prisma.workspace.updateMany({
+    where: { slug: DEMO_WORKSPACE_SLUG, updatedAt: { lt: new Date(now.getTime() - MISSED_AFTER_MS) } },
+    data: { updatedAt: now },
+  });
+  if (count) await resetDemo(prisma, now);
+  return count > 0;
+}
