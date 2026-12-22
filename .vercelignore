@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-e2e
+e2e
+docs
+_arsip
+.env
+.env.*
+!.env.example
+backend/src/generated

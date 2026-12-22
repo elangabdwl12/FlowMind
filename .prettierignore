@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-e2e
+coverage
+playwright-report
+test-results
+backend/src/generated
+**/package-lock.json
+backend/prisma/migrations
+**/.vercel

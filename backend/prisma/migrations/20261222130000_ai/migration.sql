@@ -1,0 +1,6 @@
+-- AlterEnum
+ALTER TYPE "ConnectionType" ADD VALUE 'GEMINI' BEFORE 'HTTP';
+ALTER TYPE "ConnectionType" ADD VALUE 'CLAUDE' BEFORE 'HTTP';
+
+-- AlterTable
+ALTER TABLE "RunStep" ADD COLUMN "aiTokens" INTEGER;

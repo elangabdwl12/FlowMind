@@ -1,0 +1,261 @@
+// ============================================================
+// Skema database FlowMind
+// Multi-tenant: setiap data milik satu Workspace. Tabel di bawah Workspace menyimpan
+// workspaceId sendiri, sehingga setiap query bisa (dan wajib) difilter per workspace.
+// ============================================================
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enum ----------
+
+enum WorkspaceRole {
+  OWNER // pemilik: semua akses, termasuk mengatur Owner lain
+  ADMIN // mengelola anggota, undangan, dan semua workflow
+  MEMBER // membuat workflow dan mengelola workflow buatannya sendiri
+}
+
+enum WorkflowStatus {
+  DRAFT // belum pernah diaktifkan
+  ACTIVE // berjalan sendiri saat pemicunya terjadi
+  PAUSED // pernah aktif, sedang dihentikan
+}
+
+/// Disalin dari node pemicu di dalam graf, agar daftar bisa difilter tanpa membuka JSON.
+enum TriggerType {
+  MANUAL
+  WEBHOOK
+  SCHEDULE
+}
+
+enum RunStatus {
+  QUEUED // tercatat, menunggu dikerjakan
+  RUNNING // sedang dikerjakan worker
+  WAITING // satu langkah gagal sementara, menunggu percobaan berikutnya
+  SUCCEEDED
+  FAILED
+}
+
+enum StepStatus {
+  RUNNING
+  WAITING
+  SUCCEEDED
+  FAILED
+}
+
+/// Kegagalan buatan untuk mencoba percobaan ulang. Hanya berlaku pada langkah yang masih disimulasikan.
+enum TestFailure {
+  ONCE // percobaan pertama gagal, berikutnya berhasil
+  ALWAYS // selalu gagal
+}
+
+enum ConnectionType {
+  DISCORD // alamat webhook sebuah channel
+  TELEGRAM // token bot dan nomor chat
+  GEMINI // API key Google dan modelnya
+  CLAUDE // API key Anthropic dan modelnya
+  HTTP // API key yang dikirim lewat header ke satu alamat
+}
+
+// ---------- Akun & workspace ----------
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String
+  passwordHash      String
+  avatarUrl         String?
+  isActive          Boolean   @default(true)
+  passwordChangedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  memberships      Membership[]
+  invitesSent      Invite[]       @relation("InviteSender")
+  workflowsCreated Workflow[]     @relation("WorkflowCreator")
+  runsStarted      Run[]          @relation("RunStarter")
+  connections      Connection[]   @relation("ConnectionCreator")
+  notifications    Notification[]
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships   Membership[]
+  invites       Invite[]
+  workflows     Workflow[]
+  runs          Run[]
+  notifications Notification[]
+  connections   Connection[]
+}
+
+model Membership {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+/// Tautan undangan ke workspace. Satu tautan bisa dipakai beberapa orang sampai
+/// kedaluwarsa atau dicabut. Yang disimpan hanya hash SHA-256 dari token; token asli
+/// hanya ditampilkan sekali saat tautan dibuat, jadi kebocoran database tidak membocorkan tautan aktif.
+model Invite {
+  id          String        @id @default(cuid())
+  workspaceId String
+  role        WorkspaceRole @default(MEMBER)
+  tokenHash   String        @unique
+  invitedById String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  useCount    Int           @default(0)
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User?     @relation("InviteSender", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, revokedAt, expiresAt])
+}
+
+// ---------- Workflow ----------
+
+/// Workflow disimpan sebagai graf: langkah adalah node, sambungan adalah edge.
+/// draftGraph adalah versi yang sedang disusun; publishedGraph adalah versi yang dijalankan webhook dan jadwal,
+/// jadi mengedit draf tidak mengganggu yang sedang aktif. Setiap eksekusi menyimpan salinannya sendiri (Run.graph).
+model Workflow {
+  id                String         @id @default(cuid())
+  workspaceId       String
+  name              String
+  description       String?
+  status            WorkflowStatus @default(DRAFT)
+  trigger           TriggerType    @default(MANUAL)
+  draftGraph        Json // { nodes: [...], edges: [...] }, bentuknya di src/workflows/graph.ts
+  draftRevision     Int            @default(0) // naik setiap susunan disimpan, untuk mendeteksi dua orang mengedit bersamaan
+  publishedGraph    Json?
+  publishedRevision Int? // draftRevision saat diterbitkan; berbeda = ada perubahan yang belum terbit
+  webhookVersion    Int            @default(0) // naik saat alamat webhook diganti, sehingga alamat lama mati
+  timeZone          String? // zona waktu untuk jadwal, diambil dari perangkat yang menerbitkan
+  nextRunAt         DateTime? // giliran jadwal berikutnya; kosong jika tidak terjadwal atau dijeda
+  createdById       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation("WorkflowCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  runs      Run[]
+
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, status])
+  @@index([status, nextRunAt])
+}
+
+/// Kredensial untuk layanan luar. secret terenkripsi (AES-256-GCM) dan tidak pernah dikirim ke browser;
+/// yang tampil hanya hint, misalnya "discord.com …a1b2".
+model Connection {
+  id          String         @id @default(cuid())
+  workspaceId String
+  type        ConnectionType
+  name        String
+  secret      String
+  hint        String
+  origin      String? // HTTP: kunci hanya boleh dikirim ke alamat ini
+  createdById String?
+  createdAt   DateTime       @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation("ConnectionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, name])
+}
+
+// ---------- Eksekusi ----------
+
+/// Satu eksekusi workflow. Tabel ini sumber kebenaran, bukan antrean: jika server mati,
+/// eksekusi yang belum selesai ditemukan kembali dari status dan lockedUntil.
+model Run {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  workflowId    String
+  startedById   String? // kosong jika dimulai webhook atau jadwal
+  source        TriggerType  @default(MANUAL)
+  status        RunStatus    @default(QUEUED)
+  graph         Json // salinan graf saat eksekusi dibuat, jadi mengedit workflow tidak mengubahnya
+  input         Json // data dari pemicu, misalnya { message: "..." }
+  error         String?
+  testFailure   TestFailure?
+  lockToken     String? // worker yang sedang memegang eksekusi ini
+  lockedUntil   DateTime? // lewat waktu ini, worker lain boleh mengambil alih
+  nextAttemptAt DateTime? // diisi saat WAITING
+  createdAt     DateTime     @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflow      Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  startedBy     User?          @relation("RunStarter", fields: [startedById], references: [id], onDelete: SetNull)
+  steps         RunStep[]
+  notifications Notification[]
+
+  @@index([workspaceId, createdAt])
+  @@index([workflowId, createdAt])
+  @@index([status, lockedUntil])
+}
+
+/// Satu langkah di dalam eksekusi. Hanya langkah yang benar-benar dilewati yang punya baris.
+model RunStep {
+  id         String     @id @default(cuid())
+  runId      String
+  nodeId     String
+  order      Int
+  status     StepStatus @default(RUNNING)
+  attempts   Int        @default(1)
+  simulated  Boolean    @default(false)
+  aiTokens   Int? // hanya langkah AI sungguhan yang berhasil; juga dasar batas harian
+  input      Json
+  output     Json?
+  error      String?
+  startedAt  DateTime   @default(now()) // awal percobaan terakhir
+  finishedAt DateTime?
+
+  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, nodeId])
+}
+
+/// Pemberitahuan di dalam aplikasi, satu baris per penerima.
+model Notification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  runId       String
+  nodeId      String
+  title       String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run       Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  // Langkah yang terulang (misalnya server mati di tengah jalan) tidak membuat notifikasi ganda.
+  @@unique([userId, runId, nodeId])
+  @@index([userId, workspaceId, createdAt])
+}

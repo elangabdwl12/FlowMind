@@ -1,0 +1,339 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* Mode gelap aktif jika elemen <html> punya class "dark". */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design token FlowMind (aksen cobalt).
+ * Nilai inti: --accent, --soft, --text, --muted, --bg, --warn.
+ * Token semantik (primary, foreground, dst.) diturunkan dari nilai inti,
+ * sehingga mode gelap cukup mengganti nilai inti.
+ */
+:root,
+.theme-light {
+  --accent: #2b45e0;
+  --soft: #e8ecff;
+  --text: #14171f;
+  --muted: #585f6d;
+  --bg: #f6f7f9;
+  --warn: #b3261e;
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: #ffffff;
+  --surface: #eceff4;
+  --muted-foreground: var(--muted);
+  --border: #e0e3e9;
+  --primary: var(--accent);
+  --primary-hover: #1c31b0;
+  --primary-foreground: #ffffff;
+  --primary-soft: var(--soft);
+  --primary-strong: var(--accent);
+  --danger: var(--warn);
+  --danger-soft: #fdeae8;
+  --ring: var(--accent);
+  /* Warna grafik; pasangannya sudah diuji untuk buta warna. */
+  --chart-succeeded: #2b45e0;
+  --chart-failed: #d9503f;
+  --mix-trigger: #d9691f;
+  --mix-ai: #2b45e0;
+  --mix-logic: #c2479b;
+  --mix-action: #12936a;
+  --dot: #cdd2db;
+  --shadow-card: 0 1px 2px rgb(20 23 31 / 0.04), 0 8px 24px -12px rgb(20 23 31 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(20 23 31 / 0.05), 0 18px 40px -18px rgb(20 23 31 / 0.28);
+
+  /* Warna jenis langkah: pemicu, AI (= aksen), logika, aksi. */
+  --step-trigger: #a83e08;
+  --step-trigger-soft: #ffebdd;
+  --step-logic: #3f4650;
+  --step-logic-soft: #e6e9ee;
+  --step-action: #0b6e4f;
+  --step-action-soft: #ddf3ea;
+}
+
+.dark {
+  --accent: #93a5ff;
+  --soft: #232b55;
+  --text: #eceef4;
+  --muted: #a3aab9;
+  --bg: #0e1016;
+  --warn: #ff9a92;
+
+  --card: #171a22;
+  --surface: #20242e;
+  --border: #2a2f3b;
+  --primary-hover: #b3c0ff;
+  --primary-foreground: #0e1330;
+  --danger-soft: #40191a;
+  --chart-succeeded: #5b74f5;
+  --chart-failed: #e5604f;
+  --mix-trigger: #e07a35;
+  --mix-ai: #5b74f5;
+  --mix-logic: #cf5cab;
+  --mix-action: #1f9e78;
+  --dot: #303645;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 18px 40px -18px rgb(0 0 0 / 0.7);
+
+  --step-trigger: #ffb184;
+  --step-trigger-soft: #43230f;
+  --step-logic: #c9cfda;
+  --step-logic-soft: #2b303b;
+  --step-action: #6fddb5;
+  --step-action-soft: #12372b;
+}
+
+/* Daftarkan variable sebagai warna Tailwind: bg-primary, text-muted-foreground, dst. */
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ring: var(--ring);
+  --color-trigger: var(--step-trigger);
+  --color-trigger-soft: var(--step-trigger-soft);
+  --color-logic: var(--step-logic);
+  --color-logic-soft: var(--step-logic-soft);
+  --color-action: var(--step-action);
+  --color-action-soft: var(--step-action-soft);
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  ::selection {
+    background: var(--soft);
+    color: var(--text);
+  }
+}
+
+/* Lenis (smooth scroll), pengaturan yang direkomendasikan dokumentasinya. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* Animasi dropdown & dialog (Radix menandai keadaan dengan data-state). */
+/* Garis putus-putus yang mengalir di sambungan alur (panel login dan kanvas). */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+/* Langkah yang gagal bergetar sekali. */
+@keyframes step-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+/* Garis cahaya yang melintas di atas status eksekusi yang sedang berjalan. */
+@keyframes run-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+/* Gerakan pelan cahaya radial gradient (komponen Glow). */
+@keyframes glow-drift {
+  from {
+    transform: translate(-7%, -5%) scale(0.95);
+  }
+  to {
+    transform: translate(7%, 6%) scale(1.12);
+  }
+}
+/* Lingkaran cahaya di sekitar langkah yang sedang disorot. */
+@keyframes step-halo {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.anim-overlay[data-state='open'] {
+  animation: overlay-in 0.2s ease-out;
+}
+.anim-pop[data-state='open'] {
+  animation: pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.anim-menu[data-state='open'] {
+  animation: menu-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Skeleton dengan kilau bergerak. */
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.fm-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--card) 70%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  color-scheme: dark;
+}
+
+/* Fokus keyboard yang jelas di semua elemen interaktif. */
+:where(a, button, [role='tab']):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Hormati pengguna yang mematikan animasi di sistem operasinya. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Panah untuk <select> bergaya. */
+.fm-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23879695' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+}
+
+/* Kanvas React Flow memakai design token yang sama. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--dot);
+  --xy-edge-stroke: var(--dot);
+  --xy-edge-stroke-width: 2;
+  --xy-attribution-background-color: transparent;
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--surface);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+}
+.react-flow__edge-path {
+  transition: stroke 0.3s;
+}
+.edge-active .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-dasharray: 7 6;
+  animation: flow-dash 0.5s linear infinite;
+}
+.edge-done .react-flow__edge-path {
+  stroke: var(--step-action);
+}
+.edge-waiting .react-flow__edge-path {
+  stroke: var(--step-trigger);
+}
+.edge-failed .react-flow__edge-path {
+  stroke: var(--warn);
+}
+
+/* Titik sambung di Builder: kecil di mata, tetapi area kliknya lebar. */
+.flow-handle.react-flow__handle {
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid var(--card);
+  background: var(--accent);
+  transition: scale 0.15s;
+  transform-origin: 0 0; /* titik tengahnya ada di sudut kotak asalnya, jadi membesar di tempat dan tidak bergeser */
+}
+.flow-handle.react-flow__handle-bottom {
+  transform-origin: 0 100%;
+}
+.flow-handle.react-flow__handle::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.flow-handle.react-flow__handle:hover,
+.flow-handle.connectingto {
+  scale: 1.5;
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.react-flow__connection-path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 6;
+  animation: flow-dash 0.5s linear infinite;
+}
+
+/* Cahaya yang mengalir di deretan ikon langkah saat kartu disorot. */
+@keyframes chain-flow {
+  0% {
+    left: 12px;
+    opacity: 0;
+  }
+  20%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 36px);
+    opacity: 0;
+  }
+}
