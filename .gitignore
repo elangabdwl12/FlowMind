@@ -9,3 +9,6 @@ coverage/
 backend/src/generated/
 dist-lh/
 _arsip/
+
+.vercel
+.env*
