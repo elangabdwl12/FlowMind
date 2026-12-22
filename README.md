@@ -6,7 +6,7 @@ Workflow automation where AI reads the message and your rules decide what happen
 
 ![Dashboard](docs/screenshots/dashboard.jpg)
 
-**[Open the live demo](https://flowmind-el.vercel.app)** and pick a demo account on the sign-in page. AI, Telegram and Discord are simulated there, and the sample data is reset every day.
+**[Open the live demo](https://flowmind-elangabdwl12.vercel.app)** and pick a demo account on the sign-in page. AI, Telegram and Discord are simulated there, and the sample data is reset every day.
 
 A small Zapier-style app. Connect steps on a canvas: a form, a schedule or a click starts the workflow, an AI step reads the message, a condition picks a path, and an action sends it to Telegram, Discord, another API or the in-app inbox. AI steps run on your own Gemini or Claude key and are simulated until you add one.
 

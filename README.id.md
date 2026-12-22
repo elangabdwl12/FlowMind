@@ -6,7 +6,7 @@ Aplikasi otomatisasi alur kerja: AI membaca pesannya, aturanmu yang menentukan l
 
 ![Dashboard](docs/screenshots/dashboard.jpg)
 
-**[Buka demo online](https://flowmind-el.vercel.app)**, lalu pilih akun demo di halaman masuk. AI, Telegram, dan Discord di sana disimulasikan, dan data contohnya dikembalikan setiap hari.
+**[Buka demo online](https://flowmind-elangabdwl12.vercel.app)**, lalu pilih akun demo di halaman masuk. AI, Telegram, dan Discord di sana disimulasikan, dan data contohnya dikembalikan setiap hari.
 
 Aplikasi kecil sejenis Zapier. Langkah-langkah disambungkan di kanvas: formulir, jadwal, atau satu klik memulai workflow, langkah AI membaca pesannya, kondisi memilih jalan, lalu aksi mengirimnya ke Telegram, Discord, API lain, atau kotak masuk aplikasi. Langkah AI memakai kunci Gemini atau Claude milikmu sendiri, dan disimulasikan sebelum kuncinya ditambahkan.
 
